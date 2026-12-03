@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
-from coat_painter import BODY, HEAD, TAIL, CoatPainter, leg_projection, heel_outline, coat_outline
+from coat_painter import BODY, HEAD, TAIL, CoatPainter, leg_projection, coat_outline
 from cat_colors import CatColors, PRESETS, KEY_BASE, KEY_ACCENTS
 from cat_updates import UpdateReminder
 import ctypes
@@ -95,10 +95,12 @@ root.geometry('%dx%d+%d+%d' % (width,height,max(0,root.winfo_screenwidth()-width
 c.pack(fill='both', expand=True)
 ink, cream, gold = '#191a1d', '#fff5d9', '#edc95b'
 STROKE_TIME = .22
+BEAM_TIME = .30
 CONTACT_TIME = .14
 SLEEP_AFTER = 20
 CAT_ORIGIN_X = 42
-paw_rest = {"left":(CAT_ORIGIN_X+331*.34,297.54),"right":(CAT_ORIGIN_X+447*.34,297.54)}
+paw_rest = {"left":(CAT_ORIGIN_X+283*.34,15+562*.34),"right":(CAT_ORIGIN_X+497*.34,15+562*.34)}
+beams = deque()  # (born, key position) laser-typing shots, oldest first
 
 @dataclass
 class PetPose:
@@ -1063,13 +1065,6 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
             py += (hip_y-py)*.65*tail_fold
         return px,py
 
-    def hind_paw_point(x,y):
-        px,py=ref(x,y)
-        # Shift weight above the sole; the nearer paw shows a little more white.
-        height=max(0,min(1,(852-y)/71))
-        side=-1 if x<390 else 1
-        return px+1.4*height*turn,py+.8*height*turn*side
-
     # No tail for the giant hero. Painted artwork still carries its own tail.
     if artwork:
         painter.render('tail', tail_point)
@@ -1080,7 +1075,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         contour(head_shape,face_fur,width=1.6,project_point=face)
     torso_item = contour(body_shape,flat)
     play.torso_item=torso_item
-    play.neck_bottom=ref(390,475)[1]
+    play.neck_bottom=ref(390,430)[1]
     if artwork:
         painter.render('body', ref)
     if white_tuxedo:
@@ -1116,24 +1111,17 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                          (390+side*(outer-62),height+31),(390+side*(outer-92),height+44),
                          (390+side*(outer-58),height+17),(390+side*(outer-16),height-5)],stripe)
     if not artwork:
-        # Giant-hero suit: red shoulders and sides over the silver base.
-        contour([(240,362),(305,333),(475,333),(540,362),(566,450),(574,510),
-                 (548,548),(500,540),(390,534),(280,540),(232,548),(206,510),(214,450)],suit_red)
-        chest=ref(390,400)
-        oval(c,chest[0]-25,chest[1]-33,chest[0]+25,chest[1]+33,flat)
+        # Type-C suit paint traced from the reference: red collar band and
+        # briefs over the silver body.
+        contour([(294,371),(486,371),(486,407),(420,414),(389,453),(359,414),(294,407)],suit_red)
+        contour([(304,547),(348,551),(390,607),(432,551),(475,547),(484,581),
+                 (459,609),(390,615),(321,609),(298,581)],suit_red)
         # The color timer brightens with recent typing.
         glow=0. if pose.paused else max(0.,1-(now-pose.last_key_time)/1.2)
-        timer=ref(390,482)
+        timer=ref(383,385)
         oval(c,timer[0]-7.5,timer[1]-9,timer[0]+7.5,timer[1]+9,'#bfe9f6','#8fcfe4',1)
         oval(c,timer[0]-6.2,timer[1]-7.4,timer[0]+6.2,timer[1]+7.4,pale('#39b6e0',.4*glow))
         oval(c,timer[0]-2.2,timer[1]-3.4,timer[0]+.2,timer[1]-1,'#e8fbff')
-    for heel_x in (250,528):
-        outline=heel_outline(heel_x)
-        # The black foot covers the upper rim and leaves a sliver along the sole.
-        contour(outline,flat if artwork else '#dfe3ea',width=1.5,project_point=hind_paw_point)
-        contour([(x,y-5) for x,y in outline],toe_fur,project_point=hind_paw_point)
-        if artwork:
-            painter.render(str(heel_x), hind_paw_point)
     # A round head with the crest traced from the reference silhouette.
     play.face_item = contour(head_shape,face_fur,project_point=face)
     if tuxedo:
@@ -1247,6 +1235,23 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     if box_visible:
         draw_box(c,True)
     board_layer=draw_keyboard(c, dark, pose, now, pressed)
+    # Laser typing beams: a charge flash at the eyes, then the shot with an
+    # impact spark on the keycap.
+    while beams and (pose.paused or now-beams[0][0]>BEAM_TIME):
+        beams.popleft()
+    for born,target in list(beams):
+        fade=1-(now-born)/BEAM_TIME
+        ex,ey=face(390,205,28)
+        tx,ty=target
+        w=6.5*fade
+        c.create_oval(ex-7*fade,ey-5*fade,ex+7*fade,ey+5*fade,fill='#dff3ff',outline='')
+        c.create_line(ex,ey,tx,ty,fill='#7fc4f2',width=w+3.5,capstyle=tk.ROUND)
+        c.create_line(ex,ey,tx,ty,fill='#c8e9ff',width=w+1,capstyle=tk.ROUND)
+        c.create_line(ex,ey,tx,ty,fill='#ffffff',width=max(1,w*.45),capstyle=tk.ROUND)
+        c.create_oval(tx-5*fade,ty-4*fade,tx+5*fade,ty+4*fade,fill='#eaf7ff',outline='')
+        for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
+            c.create_line(tx+dx*6,ty+dy*5,tx+dx*(6+7*fade),ty+dy*(5+6*fade),
+                          fill='#ffffff',width=1.4,capstyle=tk.ROUND)
     # Mouse in the cat's operating direction: palm end near the cat,
     # front buttons farther away, towards the viewer's lower left.
     def mp(x,y,z=0):
@@ -1274,15 +1279,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     for side in ('left','right'):
         reach=pose.mouse_lean
         if side=='left':
-            start=ref(306-36*reach,609-94*reach)
-            rest=ref(331,831)
+            start=ref(300-36*reach,378-40*reach)
+            rest=ref(283,562)
             # Rest between the buttons and pivot slightly towards the clicked side.
             palm_y = .40 - (.12 if mouse_down else .35)*pose.typing_balance
             contact=mp(.22*(int(left_down)-int(right_down)),palm_y,2 if mouse_down else 4)
         else:
             # Let the shoulder follow the turned chest while the paw stays planted.
-            start=ref(458+12*reach-18*torso_lean,609-43*reach)
-            rest=ref(447,831)
+            start=ref(482+12*reach-18*torso_lean,378-43*reach)
+            rest=ref(497,562)
             edge_x,edge_y=project(190,387)
             contact=(edge_x,edge_y+3)
         active = now < pose.until[side] and not pose.paused
@@ -1342,11 +1347,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         vx,vy=tx-sx,ty-sy
         length=max(1,math.hypot(vx,vy))
         nx,ny=vy/length,-vx/length
+        # Hands-on-hips stance: bow the arm out at the elbow; straighten
+        # as the arm reaches for the mouse or a toy.
+        bend=(58 if side=='left' else -58)*math.sin(math.pi*.45)*(1-reach)
         edges=[[],[]]
         for t,radius in [(0,18),(.18,17),(.48,14),(.72,12),(.94,11.5),(1,11)]:
             radius -= (2 if side=='left' else 1)*reach
+            bowx=bend*math.sin(math.pi*t)
             for edge,sign in zip(edges,(-1,1)):
-                edge.append((sx+t*vx+sign*radius*nx,sy+t*vy+sign*radius*ny))
+                edge.append((sx+t*vx+bowx+sign*radius*nx,sy+t*vy+sign*radius*ny))
         outline=edges[0]+[(tx,ty+3)]+edges[1][::-1]
         c.create_polygon(*[v for pt in outline for v in pt],smooth=True,
                          fill=flat if artwork else suit_red,outline='',tags=tag)
@@ -1491,23 +1500,13 @@ def tick():
                 add_floating_key(k,now)
             if k in key_positions:
                 position = key_positions[k]
-                side='left' if position[0]<194 and now>=live.mouse_work_until else 'right'
                 if waking:
-                    play.begin('stretch',now,1.45,'right' if side=='left' else 'left')
+                    play.begin('stretch',now,1.45,'right')
                     waking=False
-                old=live.stroke_key[side]
-                origin=live.paw_positions[side]
-                if old is not None and old!=k and live.key_contact[old]>now:
-                    live.key_contact[old]=now
-                    origin=(live.targets[side][0],live.targets[side][1]+5.5)
-                gap=now-live.stroke_start[side]
-                live.stroke_speed[side]=max(0,min(1,(.34-gap)/.22))
-                live.stroke_start[side]=now
-                live.targets[side]=position
-                live.stroke_origin[side]=origin
-                live.stroke_key[side]=k
-                live.until[side]=math.inf  # Release the paw when the physical key comes up.
-                live.key_contact[k]=now+CONTACT_TIME-.085*live.stroke_speed[side]
+                # Laser typing: the eyes fire at the key; the paws stay put.
+                beams.append((now,position))
+                if len(beams)>8:
+                    beams.popleft()
                 if show_keys.get():
                     add_floating_key(k,now)
     previous=pressed

@@ -8,10 +8,15 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageTk, ImageFilter, ImageChops
 from cat_colors import MAX_DRAWINGS, pick_rgb
 
-BODY=[(240,359),(307,331),(472,331),(536,367),(558,441),
-             (590,549),(601,650),(588,744),(561,786),(521,812),
-             (451,829),(320,829),(241,797),(204,767),(181,705),
-             (177,631),(188,548),(211,454)]
+# Standing silhouette traced from the official Ultraman Type C render.
+BODY=[(353,340),(416,340),(417,351),(431,356),(470,356),(491,361),
+             (491,414),(481,413),(462,471),(473,515),(460,570),(494,574),
+             (500,657),(528,708),(541,780),(571,803),(611,813),(593,822),
+             (547,822),(495,812),(491,801),(502,783),(495,760),(387,569),
+             (376,571),(280,749),(270,777),(278,793),(277,811),(236,817),
+             (228,822),(189,822),(168,816),(213,798),(233,778),(242,704),
+             (268,654),(273,573),(321,571),(291,430),(291,355),(341,353),
+             (353,341),(489,415)]
 # Head and crest traced from the Ultraman face silhouette on The Noun Project.
 HEAD=[(361,109),(323,126),(292,157),(275,195),(272,238),
              (285,279),(312,312),(348,334),(390,342),(432,334),
@@ -22,7 +27,7 @@ HEAD=[(361,109),(323,126),(292,157),(275,195),(272,238),
 TAIL = [(565,690),(633,692),(670,672),(702,613),(745,567),(779,560)]
 BOB_X, BOB_Y, BOB_RADIUS = 606, 690, 27
 SIZE = (352, 420)
-LAYERS = ('tail','body','250','528','head','left','left_paw','right','right_paw')
+LAYERS = ('tail','body','head','left','left_paw','right','right_paw')
 
 
 def heel_outline(cx):
@@ -103,12 +108,11 @@ def atlas(show_legs=True,short_tail=False):
         for x,y in (TAIL[0],TAIL[-1]):
             disc(x,y,28,28,'tail')
     polygon(BODY,'body')
-    for x in (250,528):
-        polygon([(u,v-5) for u,v in heel_outline(x)],str(x))
+
     polygon(HEAD,'head')
     if not show_legs:
         return ids
-    for side,x0,x1 in [('left',306,331),('right',458,447)]:
+    for side,x0,x1 in [('left',300,331),('right',482,447)]:
         dx,dy=x1-x0,222
         length=math.hypot(dx,dy)
         edges=[[],[]]
