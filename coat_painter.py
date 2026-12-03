@@ -12,12 +12,12 @@ BODY=[(240,359),(307,331),(472,331),(536,367),(558,441),
              (590,549),(601,650),(588,744),(561,786),(521,812),
              (451,829),(320,829),(241,797),(204,767),(181,705),
              (177,631),(188,548),(211,454)]
-HEAD=[(225,215),(225,153),(234,105),(247,77),(267,77),
-             (298,103),(330,137),(369,129),(410,129),(445,138),
-             (474,104),(504,77),(524,76),(541,105),(548,154),
-             (549,214),(566,251),(575,288),(569,322),(550,354),
-             (530,374),(481,390),(391,397),(303,390),(251,371),
-             (224,340),(208,305),(206,269),(214,238)]
+# Head and crest traced from the Ultraman face silhouette on The Noun Project.
+HEAD=[(361,109),(323,126),(292,157),(275,195),(272,238),
+             (285,279),(312,312),(348,334),(390,342),(432,334),
+             (468,312),(495,279),(508,238),(505,195),(488,157),
+             (457,126),(419,109),(417,91),(416,83),(368,83),
+             (364,86),(363,91)]
 
 TAIL = [(565,690),(633,692),(670,672),(702,613),(745,567),(779,560)]
 BOB_X, BOB_Y, BOB_RADIUS = 606, 690, 27
@@ -456,12 +456,8 @@ class CoatPainter:
         bg.paste(paint,mask=ImageChops.darker(area,paint.getchannel('A')))
         bg.paste(coat_outline(base),(0,0,*SIZE),self.body_rim if body_only else self.outer_rim)
         d=ImageDraw.Draw(bg)
-        for x in (316,459):
-            d.ellipse([pixel(x-50,205),pixel(x+50,287)],fill=self.settings.current['眼睛'],outline='#171717',width=2)
-            d.ellipse([pixel(x-14,216),pixel(x+14,276)],fill=self.settings.current['瞳孔'])
-        for start,end in ((301,230),(477,547)):
-            for i in range(3):
-                d.line([pixel(start,325+i*19),pixel(end,334+i*32)],fill='#888580',width=1)
+        for x in (337,442):
+            d.ellipse([pixel(x-30,157),pixel(x+30,257)],fill=self.settings.current['眼睛'],outline='#171717',width=2)
         return bg
 
     def thumbnail(self,item,size):

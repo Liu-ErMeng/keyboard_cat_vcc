@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
-from coat_painter import BODY, HEAD, TAIL, BOB_X, BOB_Y, BOB_RADIUS, CoatPainter, leg_projection, heel_outline, coat_outline
+from coat_painter import BODY, HEAD, TAIL, CoatPainter, leg_projection, heel_outline, coat_outline
 from cat_colors import CatColors, PRESETS, KEY_BASE, KEY_ACCENTS
 from cat_updates import UpdateReminder
 import ctypes
@@ -27,7 +27,7 @@ try:
 except Exception:
     pass
 root = tk.Tk()
-root.title('小黑猫 · 键盘伙伴')
+root.title('小奥特曼 · 键盘伙伴')
 root.overrideredirect(True)
 root.attributes('-topmost', True)
 root.configure(bg='#ff00ff')
@@ -1004,7 +1004,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         # Keep the neck anchored; the ears and forward facial features move most.
         fy+=pose.head_pitch*(.057*(397-y)+.42*depth)
         return ref(fx,fy-8*gape)
-    play.eyes, play.chin = face(390,246,28), face(390,358)
+    play.eyes, play.chin = face(390,210,28), face(390,320)
     def contour(points,fill=ink,width=0,project_point=ref):
         return c.create_polygon(*[n for x,y in points for n in project_point(x,y)],
                          fill=fill,smooth=True,splinesteps=24,outline=stroke if width else '',width=width)
@@ -1017,13 +1017,14 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         coat = visible(artwork['base'])
     ginger_white=coat=='ginger_white'
     patched=coat in ('calico','ginger_white')
-    orange_tabby=not artwork and coat==PRESETS['身体']['橘色']
+    orange_tabby=not artwork and coat==PRESETS['身体'].get('橘色')
     tabby=coat=='tabby' or orange_tabby
     white_tuxedo=coat=='tuxedo_white'
     tuxedo=coat=='tuxedo' or white_tuxedo
     white_fur='#f3f1eb'
     flat='#151515' if tuxedo else {'calico':white_fur,'ginger_white':white_fur,'tabby':'#94816b'}.get(coat,coat)
     patch_color='#d98543' if ginger_white else '#191919'
+    suit_red='#c53a2f'
     stripe='#af5628' if orange_tabby else '#493c34'
     face_fur=white_fur if tuxedo else flat
     toe_fur=white_fur if tuxedo else flat
@@ -1069,39 +1070,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         side=-1 if x<390 else 1
         return px+1.4*height*turn,py+.8*height*turn*side
 
-    # Tail, broad pear-shaped torso, and tucked white hind toes.
-    tail_fur={'calico':'#151515','ginger_white':patch_color}.get(coat,flat)
-    band=stripe if tabby else '#e69a55'
-    if colors.short_tail.get():
-        # Clip the original root band to the ball in coat coordinates.
-        outline=[(BOB_X+BOB_RADIUS*math.cos(i*math.tau/72),
-                  BOB_Y+BOB_RADIUS*math.sin(i*math.tau/72)) for i in range(72)]
-        contour(outline,tail_fur,width=1.6,project_point=tail_point)
-        if patched or tabby:
-            # The first stripe starts at the centre and points along (28,-4).
-            half_width=8.5/.34
-            arc=math.asin(half_width/BOB_RADIUS)
-            local=[(0,-half_width)]
-            for i in range(33):
-                angle=-arc+2*arc*i/32
-                local.append((BOB_RADIUS*math.cos(angle),BOB_RADIUS*math.sin(angle)))
-            local.append((0,half_width))
-            length=math.hypot(28,4)
-            segment=[(BOB_X+(28*x+4*y)/length,BOB_Y+(-4*x+28*y)/length) for x,y in local]
-            c.create_polygon(*[n for point in segment for n in tail_point(*point)],fill=band)
-    else:
-        tail=[n for x,y in TAIL for n in tail_point(x,y)]
-        if stroke:
-            c.create_line(*tail,fill=stroke,width=22,smooth=True,capstyle=tk.ROUND)
-        c.create_line(*tail,fill=tail_fur,width=19,smooth=True,capstyle=tk.ROUND)
-        if tuxedo:
-            c.create_line(*tail_point(758,566),*tail_point(779,560),
-                          fill=white_fur,width=18,capstyle=tk.ROUND)
-        if patched or tabby:
-            for a,b in [((606,690),(634,686)),((671,660),(688,635)),((715,599),(733,580))]:
-                c.create_line(*tail_point(*a),*tail_point(*b),fill=band,width=17,capstyle=tk.BUTT)
-            if tabby:
-                c.create_line(*tail_point(757,567),*tail_point(779,560),fill=stripe,width=18,capstyle=tk.ROUND)
+    # No tail for the giant hero. Painted artwork still carries its own tail.
     if artwork:
         painter.render('tail', tail_point)
     body_shape, head_shape = BODY, HEAD
@@ -1146,14 +1115,26 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 contour([(390+side*outer,height),(390+side*(outer-14),height+18),
                          (390+side*(outer-62),height+31),(390+side*(outer-92),height+44),
                          (390+side*(outer-58),height+17),(390+side*(outer-16),height-5)],stripe)
+    if not artwork:
+        # Giant-hero suit: red shoulders and sides over the silver base.
+        contour([(240,362),(305,333),(475,333),(540,362),(566,450),(574,510),
+                 (548,548),(500,540),(390,534),(280,540),(232,548),(206,510),(214,450)],suit_red)
+        chest=ref(390,400)
+        oval(c,chest[0]-25,chest[1]-33,chest[0]+25,chest[1]+33,flat)
+        # The color timer brightens with recent typing.
+        glow=0. if pose.paused else max(0.,1-(now-pose.last_key_time)/1.2)
+        timer=ref(390,482)
+        oval(c,timer[0]-7.5,timer[1]-9,timer[0]+7.5,timer[1]+9,'#bfe9f6','#8fcfe4',1)
+        oval(c,timer[0]-6.2,timer[1]-7.4,timer[0]+6.2,timer[1]+7.4,pale('#39b6e0',.4*glow))
+        oval(c,timer[0]-2.2,timer[1]-3.4,timer[0]+.2,timer[1]-1,'#e8fbff')
     for heel_x in (250,528):
         outline=heel_outline(heel_x)
         # The black foot covers the upper rim and leaves a sliver along the sole.
-        contour(outline,flat if artwork else '#eeeDE8',width=1.5,project_point=hind_paw_point)
+        contour(outline,flat if artwork else '#dfe3ea',width=1.5,project_point=hind_paw_point)
         contour([(x,y-5) for x,y in outline],toe_fur,project_point=hind_paw_point)
         if artwork:
             painter.render(str(heel_x), hind_paw_point)
-    # One continuous head-and-ears outline, without inner ears or a nose.
+    # A round head with the crest traced from the reference silhouette.
     play.face_item = contour(head_shape,face_fur,project_point=face)
     if tuxedo:
         # Follow the ear silhouette. The lower edge wraps both eyes and
@@ -1197,15 +1178,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     tracking_face = bool(play.direction or play.kind=='tease')
     if tracking_face:
         cursor_x = (mouse[0]-c.winfo_rootx())/c.zoom
-        eye_mid_x = (face(316,246,28)[0]+face(459,246,28)[0])/2
+        eye_mid_x = (face(337,207,28)[0]+face(442,207,28)[0])/2
         target_dx = max(-8, min(8, (cursor_x-eye_mid_x)*.16))
         pose.face_gaze_x += .35*(target_dx-pose.face_gaze_x)
     else:
         pose.face_gaze_x = 0.0
-    for ex in (316,459):
-        x,y=face(ex,246,depth=28)
-        eye_width=17-face_turn*(3.5 if ex==316 else .8)
-        eye_width-=1.9*max(0,pose.look_turn if ex==459 else -pose.look_turn)
+    for ex in (337,442):
+        x,y=face(ex,207,depth=28)
+        eye_width=30-face_turn*(3.5 if ex==337 else .8)
+        eye_width-=1.9*max(0,pose.look_turn if ex==442 else -pose.look_turn)
         if dizzy:
             oval(c,x-eye_width,y-13,x+eye_width,y+13,iris,eye_outline,1.5)
             spiral=[]
@@ -1214,7 +1195,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 spiral.extend((x+(.7+i*.20)*math.cos(a),y+(.7+i*.20)*math.sin(a)))
             c.create_line(*spiral,fill=pupil,width=2,capstyle=tk.ROUND,tags='dizzy_eye')
         elif reaction in ('squint','yawn','annoyed'):
-            slant=(1 if ex==316 else -1)*4 if reaction=='annoyed' else 0
+            slant=(1 if ex==337 else -1)*4 if reaction=='annoyed' else 0
             curve=1 if reaction=='annoyed' else -5
             coords=(x-eye_width+2,y-slant,x,y+curve,x+eye_width-2,y+slant)
             c.create_line(*coords,fill=eye_outline,width=5,smooth=True,capstyle=tk.ROUND)
@@ -1225,16 +1206,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
             c.create_line(x-eye_width+2,y,x,y+3,x+eye_width-2,y,fill=iris,width=3,smooth=True)
         else:
             y+=1.2*pose.eye_lowering
-            oval(c,x-eye_width,y-14*eye_scale,x+eye_width,y+14*eye_scale,iris,eye_outline,1.5)
-            dx=max(-4,min(4,(mouse[0]/max(1,root.winfo_screenwidth())-.5)*8))
-            dy=2*pose.head_pitch
-            if gaze_key is not None:
-                vx,vy=gaze_key[0]-x,gaze_key[1]-y
-                distance=max(1,math.hypot(vx,vy))
-                dx,dy=10*vx/distance,3.8*vy/distance
-            if tracking_face:
-                dx=pose.face_gaze_x
-            oval(c,x-5+dx,y+(-10+dy)*eye_scale,x+5+dx,y+(10+dy)*eye_scale,pupil)
+            # Glowing oval eyes traced from the reference silhouette; no pupils.
+            oval_pts=[]
+            for i in range(24):
+                a=math.tau*i/24
+                oval_pts.extend(face(ex+eye_width*math.cos(a),
+                                   207+50*eye_scale*math.sin(a),depth=28))
+            c.create_polygon(*oval_pts,fill=iris,outline=eye_outline,width=1.5,smooth=True)
+            shine=face(ex,190,28)
+            oval(c,shine[0]-3,shine[1]-5,shine[0]+3,shine[1]+3,'#fffef2')
     if dizzy:
         x,y=face(390,78)
         for i in range(3):
@@ -1251,19 +1231,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         if gape>.45:
             oval(c,x-4*gape,y+3*gape,x+4*gape,y+7*gape,'#d98e92')
     elif reaction=='annoyed':
-        x,y=face(498,165)
+        x,y=face(470,190)
         y-=2*math.sin(min(1,age/.2)*math.pi)
         for dx,dy in ((-1,-1),(1,-1),(-1,1),(1,1)):
             c.create_line(x+dx*8,y+dy*3,x+dx*3,y+dy*3,x+dx*3,y+dy*8,
                           smooth=True,fill='#ed5552',width=2.6,capstyle=tk.ROUND)
         x,y=face(390,321)
         c.create_line(x-5,y+2,x,y-1,x+5,y+1,smooth=True,fill=whisker,width=1.5)
-    for side in (-1,1):
-        for i in range(3):
-            innerx=301 if side<0 else 477
-            outerx=230 if side<0 else 547
-            pts=[face(innerx,325+i*19,24),face((innerx+outerx)/2,324+i*25,16),face(outerx,334+i*32,8)]
-            c.create_line(*[n for pt in pts for n in pt],fill=whisker,width=1,smooth=True)
+    mouth=face(374,298,16)+face(406,299,16)
+    c.create_line(*mouth,fill=whisker,width=1.6,smooth=True,capstyle=tk.ROUND)
     # Pastel keyboard drawn from the supplied reference, kept crisp at pet size.
     for item in c.find_withtag('!keyboard_layer'):
         if c.type(item)!='image' and 'box_back' not in c.gettags(item):
@@ -1373,7 +1349,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 edge.append((sx+t*vx+sign*radius*nx,sy+t*vy+sign*radius*ny))
         outline=edges[0]+[(tx,ty+3)]+edges[1][::-1]
         c.create_polygon(*[v for pt in outline for v in pt],smooth=True,
-                         fill=white_fur if white_tuxedo else flat,outline='',tags=tag)
+                         fill=flat if artwork else suit_red,outline='',tags=tag)
         if artwork:
             painter.render(side,leg_projection(side,start,(tx,ty),reach),tag)
         for edge in edges:
@@ -1409,9 +1385,9 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 edge=[(x+(ex-x)*trim,y+(ey-y)*trim) for x,y in edge]
             ribbon=[(x+nx*w,y+ny*w) for (x,y),w in zip(edge,widths)]
             ribbon+=list(reversed([(x-nx*w,y-ny*w) for (x,y),w in zip(edge,widths)]))
-            c.create_polygon(*[v for pt in ribbon for v in pt],smooth=True,fill=flat if artwork else '#a6a69f',tags=tag)
+            c.create_polygon(*[v for pt in ribbon for v in pt],smooth=True,fill=flat if artwork else '#8f2a22',tags=tag)
         draw_paw(c,tx,toe_bottom,toe_width,toe_height,tag,toe_fur,stroke if artwork or whisker=='#191919' else '',
-                 flat if artwork else stripe if tabby else '#f6f5ed',wide_tip=orange_tabby)
+                 flat if artwork else '#e9ebf1',wide_tip=orange_tabby)
         if artwork:
             center = 331 if side=='left' else 447
             painter.render(side+'_paw', lambda x,y: (tx+(x-center)*.34*toe_width/13,
@@ -1636,7 +1612,7 @@ def percent_dialog(dialog, label, low, high, value, default, on_change):
         dialog.lift()
         return dialog
     dialog = tk.Toplevel(root)
-    dialog.title('小猫'+label)
+    dialog.title('奥特曼'+label)
     dialog.attributes('-topmost', True)
     dialog.resizable(False, False)
     slider = tk.Scale(dialog, label=label+'（%）', from_=low, to=high,
@@ -1747,11 +1723,11 @@ colors.add_theme(floating_menu,'浮字按键提示')
 menu.add_command(label='丢个纸团',command=play.toss)
 for label,toy in [('吹个泡泡','bubble'),('晃晃逗猫棒','wand'),('丢个纸箱','box')]:
     menu.add_command(label=label,command=lambda toy=toy:play.start_toy(toy,time.monotonic()))
-menu.add_checkbutton(label='固定/自由小猫',variable=colors.position_fixed,command=colors.save)
+menu.add_checkbutton(label='固定/自由奥特曼',variable=colors.position_fixed,command=colors.save)
 menu.add_command(label='暂停 / 继续动作',command=toggle_pause)
 updates = UpdateReminder(root, colors.path.parent)
 menu.add_command(label='检查更新…',command=lambda:updates.check(manual=True))
-menu.add_command(label='退出小猫VCC',command=root.destroy)
+menu.add_command(label='退出奥特曼VCC',command=root.destroy)
 c.bind('<ButtonPress-1>',start_drag)
 c.bind('<B1-Motion>',move_drag)
 c.bind('<ButtonRelease-1>',end_drag)
@@ -1772,7 +1748,7 @@ def setup_windows_shortcuts():
 
     stamp = colors.path.parent / 'shortcut-location.txt'
     location = str(target) + '\n' + arguments
-    icon = script.with_name('calico-box.ico')
+    icon = script.with_name('ultraman-box.ico')
     icon_location = str(icon) + ',0' if icon.is_file() else ''
     if icon_location:
         location += '\n' + icon_location

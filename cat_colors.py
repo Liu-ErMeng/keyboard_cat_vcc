@@ -19,9 +19,7 @@ KEY_GROUPS = ('Tab、Enter、Ctrl','Esc、Backspace','Caps、Alt','Shift','空�
 PRESETS = {
     '眼睛': {'黄色': '#edc95b', '绿色': '#d2e85a', '蓝色': '#80bbef'},
     '瞳孔': {'黑色': '#090909', '白色': '#ffffff'},
-    '身体': {'黑色': '#151515', '白色': '#f3f1eb', '橘色': '#e39650', '三花猫': 'calico',
-           '奶牛猫牛多': 'tuxedo', '奶牛猫奶多': 'tuxedo_white',
-           '橘白猫': 'ginger_white', '狸花猫': 'tabby'},
+    '身体': {'银色': '#d3d7de', '红色': '#c53a2f', '黑色': '#151515', '白色': '#f3f1eb'},
     '鼠标': {'蓝色': '#a9cdec', '粉色': '#edaaaa', '绿色': '#c3dfa5',
            '橙色': '#f3c28b', '青色': '#a7ded9', '白色': '#fafbf7'},
 }
@@ -417,17 +415,11 @@ class CatColors:
         for label,color in PRESETS[part].items():
             choice(label,color)
         sub.add_separator()
-        if part == '眼睛':
-            sub.add_cascade(label='瞳孔', menu=self.menus['瞳孔'])
-            sub.add_separator()
         if part == '身体':
             for label,value in [('无阴影',0),('有阴影',1)]:
                 sub.add_radiobutton(label=label, variable=self.body_shadow, value=value, command=self.save)
             sub.add_separator()
-            for label,value in [('长尾巴',0),('短尾巴',1)]:
-                sub.add_radiobutton(label=label, variable=self.short_tail, value=value, command=self.save)
-            sub.add_separator()
-            sub.add_command(label='最近使用的自定义小猫',state='disabled')
+            sub.add_command(label='最近使用的自定义绘制',state='disabled')
             self.menu_thumbnails.clear()
             for item in self.recent_drawings()[:2]:
                 image_options={}
