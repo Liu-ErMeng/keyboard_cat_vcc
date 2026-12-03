@@ -1113,12 +1113,13 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     if not artwork:
         # Type-C suit paint traced from the reference: red collar band and
         # briefs over the silver body.
-        contour([(294,371),(486,371),(486,407),(420,414),(389,453),(359,414),(294,407)],suit_red)
-        contour([(304,547),(348,551),(390,607),(432,551),(475,547),(484,581),
-                 (459,609),(390,615),(321,609),(298,581)],suit_red)
+        contour([(294,371),(486,371),(486,407),(420,414),(389,418),(359,414),(294,407)],suit_red)
+        contour([(304,547),(348,551),(432,551),(475,547),(492,578),(462,606),
+                 (430,584),(398,572),(382,572),(350,584),(318,612),(286,578)],suit_red)
         # The color timer brightens with recent typing.
         glow=0. if pose.paused else max(0.,1-(now-pose.last_key_time)/1.2)
         timer=ref(383,385)
+        oval(c,timer[0]-13,timer[1]-15,timer[0]+13,timer[1]+15,flat)
         oval(c,timer[0]-7.5,timer[1]-9,timer[0]+7.5,timer[1]+9,'#bfe9f6','#8fcfe4',1)
         oval(c,timer[0]-6.2,timer[1]-7.4,timer[0]+6.2,timer[1]+7.4,pale('#39b6e0',.4*glow))
         oval(c,timer[0]-2.2,timer[1]-3.4,timer[0]+.2,timer[1]-1,'#e8fbff')
