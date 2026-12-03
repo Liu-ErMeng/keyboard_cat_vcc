@@ -99,7 +99,7 @@ BEAM_TIME = .30
 CONTACT_TIME = .14
 SLEEP_AFTER = 20
 CAT_ORIGIN_X = 42
-paw_rest = {"left":(CAT_ORIGIN_X+283*.34,15+562*.34),"right":(CAT_ORIGIN_X+497*.34,15+562*.34)}
+paw_rest = {"left":(CAT_ORIGIN_X+325*.34,15+558*.34),"right":(CAT_ORIGIN_X+455*.34,15+558*.34)}
 beams = deque()  # (born, key position) laser-typing shots, oldest first
 
 @dataclass
@@ -1235,19 +1235,19 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     if box_visible:
         draw_box(c,True)
     board_layer=draw_keyboard(c, dark, pose, now, pressed)
-    # Laser typing beams: a charge flash at the eyes, then the shot with an
-    # impact spark on the keycap.
+    # Laser typing beams: both eyes fire, converging on the pressed key.
     while beams and (pose.paused or now-beams[0][0]>BEAM_TIME):
         beams.popleft()
     for born,target in list(beams):
         fade=1-(now-born)/BEAM_TIME
-        ex,ey=face(390,205,28)
         tx,ty=target
         w=6.5*fade
-        c.create_oval(ex-7*fade,ey-5*fade,ex+7*fade,ey+5*fade,fill='#dff3ff',outline='')
-        c.create_line(ex,ey,tx,ty,fill='#7fc4f2',width=w+3.5,capstyle=tk.ROUND)
-        c.create_line(ex,ey,tx,ty,fill='#c8e9ff',width=w+1,capstyle=tk.ROUND)
-        c.create_line(ex,ey,tx,ty,fill='#ffffff',width=max(1,w*.45),capstyle=tk.ROUND)
+        for src in (face(337,207,28),face(442,207,28)):
+            c.create_oval(src[0]-4*fade,src[1]-3*fade,src[0]+4*fade,src[1]+3*fade,
+                          fill='#dff3ff',outline='')
+            c.create_line(src[0],src[1],tx,ty,fill='#7fc4f2',width=w+2.5,capstyle=tk.ROUND)
+            c.create_line(src[0],src[1],tx,ty,fill='#c8e9ff',width=w+.5,capstyle=tk.ROUND)
+            c.create_line(src[0],src[1],tx,ty,fill='#ffffff',width=max(1,w*.4),capstyle=tk.ROUND)
         c.create_oval(tx-5*fade,ty-4*fade,tx+5*fade,ty+4*fade,fill='#eaf7ff',outline='')
         for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
             c.create_line(tx+dx*6,ty+dy*5,tx+dx*(6+7*fade),ty+dy*(5+6*fade),
@@ -1280,14 +1280,14 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         reach=pose.mouse_lean
         if side=='left':
             start=ref(300-36*reach,378-40*reach)
-            rest=ref(283,562)
+            rest=ref(325,558)
             # Rest between the buttons and pivot slightly towards the clicked side.
             palm_y = .40 - (.12 if mouse_down else .35)*pose.typing_balance
             contact=mp(.22*(int(left_down)-int(right_down)),palm_y,2 if mouse_down else 4)
         else:
             # Let the shoulder follow the turned chest while the paw stays planted.
             start=ref(482+12*reach-18*torso_lean,378-43*reach)
-            rest=ref(497,562)
+            rest=ref(455,558)
             edge_x,edge_y=project(190,387)
             contact=(edge_x,edge_y+3)
         active = now < pose.until[side] and not pose.paused
@@ -1349,7 +1349,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         nx,ny=vy/length,-vx/length
         # Hands-on-hips stance: bow the arm out at the elbow; straighten
         # as the arm reaches for the mouse or a toy.
-        bend=(58 if side=='left' else -58)*math.sin(math.pi*.45)*(1-reach)
+        bend=(-58 if side=='left' else 58)*(1-reach)
         edges=[[],[]]
         for t,radius in [(0,18),(.18,17),(.48,14),(.72,12),(.94,11.5),(1,11)]:
             radius -= (2 if side=='left' else 1)*reach
