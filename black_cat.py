@@ -102,7 +102,7 @@ deepseek_asset = Path(__file__).parent/'assets'/'deepseek_shark_girl.png'
 if not deepseek_asset.is_file():
     deepseek_asset = Path(__file__).parent.parent/'assets'/'deepseek_shark_girl.png'
 deepseek_art = Image.open(deepseek_asset).convert('RGBA')
-deepseek_art = deepseek_art.resize((250,270),Image.Resampling.LANCZOS)
+deepseek_art = deepseek_art.resize((290,270),Image.Resampling.LANCZOS)
 deepseek_tail_art = Image.open(deepseek_asset.with_name('deepseek_shark_tail.png')).convert('RGBA')
 deepseek_hand_art = {side:Image.open(deepseek_asset.with_name(f'deepseek_hand_{side}.png')).convert('RGBA')
                      for side in ('left','right')}
@@ -123,11 +123,11 @@ def deepseek_tail_photo(angle):
     key = (angle, c.zoom)
     if deepseek_tail_photo_image is None or deepseek_tail_photo_key != key:
         rotated_tail = deepseek_tail_art.rotate(
-            angle, Image.Resampling.BICUBIC, center=(239.1,237.2), expand=False)
+            angle, Image.Resampling.BICUBIC, center=(210.5,221.9), expand=False)
         deepseek_tail_photo_image = c.photo(rotated_tail, color_key=True)
         deepseek_tail_photo_key = key
     return deepseek_tail_photo_image
-hand_pivot = {'left':(93.9,211.2),'right':(146.5,211.2)}
+hand_pivot = {'left':(85.8,192.9),'right':(103.6,201.0)}
 def deepseek_hand_photo(side,angle):
     key = (side,round(angle),c.zoom)
     photo = deepseek_hand_photos.get(key)
@@ -141,8 +141,8 @@ STROKE_TIME = .22
 CONTACT_TIME = .14
 STROKE_RETURN = .16
 SLEEP_AFTER = 20
-CAT_ORIGIN_X = 42
-paw_rest = {"left":(170,264),"right":(221,264)}
+CAT_ORIGIN_X = 67
+paw_rest = {"left":(86,196),"right":(106,208)}
 
 @dataclass
 class PetPose:
@@ -1285,20 +1285,20 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     cursor_y=(mouse[1]-c.winfo_rooty())/c.zoom
     activity=0 if pose.paused else max(0,1-(now-pose.last_activity)/.30)
     sprite_dx,sprite_dy=responsive_offset(cursor_x,cursor_y,activity)
-    c.create_rectangle(72+sprite_dx,-4+sprite_dy,326+sprite_dx,324+sprite_dy,
+    c.create_rectangle(96+sprite_dx,68+sprite_dy,394+sprite_dx,350+sprite_dy,
                        fill='#ff00ff',outline='',tags=('pet_target','deepseek_clear'))
-    play.face_item=c.create_oval(134+sprite_dx,68+sprite_dy,214+sprite_dx,142+sprite_dy,
+    play.face_item=c.create_oval(170+sprite_dx,138+sprite_dy,235+sprite_dx,198+sprite_dy,
                                  fill='#ff00ff',outline='',tags='deepseek_face')
-    play.torso_item=c.create_oval(140+sprite_dx,137+sprite_dy,221+sprite_dx,216+sprite_dy,
+    play.torso_item=c.create_oval(182+sprite_dx,198+sprite_dy,234+sprite_dx,243+sprite_dy,
                                   fill='#ff00ff',outline='',tags='deepseek_torso')
-    play.neck_bottom=216+sprite_dy
-    play.eyes=(174+sprite_dx,102+sprite_dy)
-    play.chin=(174+sprite_dx,139+sprite_dy)
+    play.neck_bottom=243+sprite_dy
+    play.eyes=(204+sprite_dx,167+sprite_dy)
+    play.chin=(212+sprite_dx,199+sprite_dy)
     tail_angle = tail_sway_angle(now*8,activity)
-    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_photo(),anchor='nw',
-                   tags=('pet_target','deepseek_art'))
-    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_tail_photo(tail_angle),anchor='nw',
+    c.create_image(100+sprite_dx,75+sprite_dy,image=deepseek_tail_photo(tail_angle),anchor='nw',
                    tags=('pet_target','deepseek_tail'))
+    c.create_image(100+sprite_dx,75+sprite_dy,image=deepseek_photo(),anchor='nw',
+                   tags=('pet_target','deepseek_art'))
     # Pastel keyboard drawn from the supplied reference, kept crisp at pet size.
     for item in c.find_withtag('!keyboard_layer'):
         if c.type(item)!='image' and 'box_back' not in c.gettags(item):
@@ -1359,7 +1359,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         if active and deepseek_arms and pose.returning[side]:
             ox,oy=pose.stroke_origin[side]
             apex=((ox+rest[0])/2+(-6 if side=='left' else 6),
-                  (oy+rest[1])/2-10)
+                  (oy+rest[1])/2-4)
             progress=(now-pose.stroke_start[side])/STROKE_RETURN
             kx,ky=typing_hand_position((ox,oy),apex,rest,progress)
         elif active:
@@ -1368,7 +1368,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
             duration=CONTACT_TIME-.085*pose.stroke_speed[side]
             ox,oy=pose.stroke_origin[side]
             apex=(start[0]+(-6 if side=='left' else 6),
-                  start[1]+(-12 if deepseek_arms else 20))
+                  start[1]+(-3 if deepseek_arms else 20))
             speed=pose.stroke_speed[side]
             apex=(apex[0]*(1-speed)+(.6*ox+.4*kx)*speed,
                   apex[1]*(1-speed)+(min(oy,ky)-11)*speed)
@@ -1390,6 +1390,11 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         oldx,oldy=pose.paw_positions[side]
         if not active and pose is live:
             tx,ty=oldx+(tx-oldx)*.6,oldy+(ty-oldy)*.6
+        if deepseek_arms:
+            ddx,ddy=tx-rest[0],ty-rest[1]
+            reach_dist=math.hypot(ddx,ddy)
+            if reach_dist>16:
+                tx,ty=rest[0]+ddx/reach_dist*16,rest[1]+ddy/reach_dist*16
         pose.paw_positions[side]=(tx,ty)
         if deepseek_arms:
             # The rebuilt artwork carries its own hands as separate layers.
@@ -1398,7 +1403,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 tilt=max(-14.,min(14.,(math.degrees(math.atan2(dy,dx))-90)*.35))
             else:
                 tilt=0.
-            c.create_image(75+sprite_dx+dx,10+sprite_dy+dy,
+            c.create_image(100+sprite_dx+dx,75+sprite_dy+dy,
                            image=deepseek_hand_photo(side,tilt),anchor='nw',
                            tags=('pet_target','deepseek_hand'))
             continue

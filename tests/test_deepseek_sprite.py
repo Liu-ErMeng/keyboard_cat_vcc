@@ -64,9 +64,9 @@ class DeepSeekSpriteTests(unittest.TestCase):
         render = source.split('def render_scene(', 1)[1].split('\ndef tick()', 1)[0]
         self.assertIn('responsive_offset(', render)
         self.assertIn('deepseek_tail_photo(', render)
-        # The rebuilt tail tip lies on the lap, so it renders above the body.
-        self.assertGreater(render.index('deepseek_tail_photo('),
-                           render.index('image=deepseek_photo()'))
+        # The tail root hides behind the body, so it renders below the body.
+        self.assertLess(render.index('deepseek_tail_photo('),
+                        render.index('image=deepseek_photo()'))
 
     def test_sprite_photo_uses_binary_alpha_processing(self):
         source = (ROOT / 'black_cat.py').read_text()
