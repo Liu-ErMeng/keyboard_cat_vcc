@@ -127,7 +127,7 @@ def deepseek_tail_photo(angle):
         deepseek_tail_photo_image = c.photo(rotated_tail, color_key=True)
         deepseek_tail_photo_key = key
     return deepseek_tail_photo_image
-hand_pivot = {'left':(95.3,253.6),'right':(146.2,253.6)}
+hand_pivot = {'left':(93.9,211.2),'right':(146.5,211.2)}
 def deepseek_hand_photo(side,angle):
     key = (side,round(angle),c.zoom)
     photo = deepseek_hand_photos.get(key)
