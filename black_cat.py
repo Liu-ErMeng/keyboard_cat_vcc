@@ -104,11 +104,13 @@ if not deepseek_asset.is_file():
 deepseek_art = Image.open(deepseek_asset).convert('RGBA')
 deepseek_art = deepseek_art.resize((250,270),Image.Resampling.LANCZOS)
 deepseek_tail_art = Image.open(deepseek_asset.with_name('deepseek_shark_tail.png')).convert('RGBA')
-deepseek_tail_art = deepseek_tail_art.resize((250,270),Image.Resampling.LANCZOS)
+deepseek_hand_art = {side:Image.open(deepseek_asset.with_name(f'deepseek_hand_{side}.png')).convert('RGBA')
+                     for side in ('left','right')}
 deepseek_photo_image = None
 deepseek_photo_zoom = None
 deepseek_tail_photo_image = None
 deepseek_tail_photo_key = None
+deepseek_hand_photos = {}
 def deepseek_photo():
     global deepseek_photo_image, deepseek_photo_zoom
     if deepseek_photo_image is None or deepseek_photo_zoom != c.zoom:
@@ -121,17 +123,26 @@ def deepseek_tail_photo(angle):
     key = (angle, c.zoom)
     if deepseek_tail_photo_image is None or deepseek_tail_photo_key != key:
         rotated_tail = deepseek_tail_art.rotate(
-            angle, Image.Resampling.BICUBIC, center=(195.3,190.4), expand=False)
+            angle, Image.Resampling.BICUBIC, center=(239.1,237.2), expand=False)
         deepseek_tail_photo_image = c.photo(rotated_tail, color_key=True)
         deepseek_tail_photo_key = key
     return deepseek_tail_photo_image
+hand_pivot = {'left':(95.3,253.6),'right':(146.2,253.6)}
+def deepseek_hand_photo(side,angle):
+    key = (side,round(angle),c.zoom)
+    photo = deepseek_hand_photos.get(key)
+    if photo is None:
+        rotated = deepseek_hand_art[side].rotate(
+            angle,Image.Resampling.BICUBIC,center=hand_pivot[side],expand=False)
+        photo = deepseek_hand_photos[key] = c.photo(rotated,color_key=True)
+    return photo
 ink, cream, gold = '#191a1d', '#fff5d9', '#edc95b'
 STROKE_TIME = .22
 CONTACT_TIME = .14
 STROKE_RETURN = .16
 SLEEP_AFTER = 20
 CAT_ORIGIN_X = 42
-paw_rest = {"left":(177,214),"right":(203,216)}
+paw_rest = {"left":(170,264),"right":(221,264)}
 
 @dataclass
 class PetPose:
@@ -1284,10 +1295,10 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     play.eyes=(174+sprite_dx,102+sprite_dy)
     play.chin=(174+sprite_dx,139+sprite_dy)
     tail_angle = tail_sway_angle(now*8,activity)
-    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_tail_photo(tail_angle),anchor='nw',
-                   tags=('pet_target','deepseek_tail'))
     c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_photo(),anchor='nw',
                    tags=('pet_target','deepseek_art'))
+    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_tail_photo(tail_angle),anchor='nw',
+                   tags=('pet_target','deepseek_tail'))
     # Pastel keyboard drawn from the supplied reference, kept crisp at pet size.
     for item in c.find_withtag('!keyboard_layer'):
         if c.type(item)!='image' and 'box_back' not in c.gettags(item):
@@ -1380,7 +1391,16 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         if not active and pose is live:
             tx,ty=oldx+(tx-oldx)*.6,oldy+(ty-oldy)*.6
         pose.paw_positions[side]=(tx,ty)
-        if deepseek_arms and not active and reach<=.05 and not play.kind:
+        if deepseek_arms:
+            # The rebuilt artwork carries its own hands as separate layers.
+            dx,dy=tx-rest[0],ty-rest[1]
+            if active and (dx or dy):
+                tilt=max(-14.,min(14.,(math.degrees(math.atan2(dy,dx))-90)*.35))
+            else:
+                tilt=0.
+            c.create_image(75+sprite_dx+dx,10+sprite_dy+dy,
+                           image=deepseek_hand_photo(side,tilt),anchor='nw',
+                           tags=('pet_target','deepseek_hand'))
             continue
         sx,sy=start
         tag='foreleg_'+side
@@ -1721,6 +1741,7 @@ def set_brightness(value):
         global deepseek_photo_image, deepseek_tail_photo_image
         deepseek_photo_image = None
         deepseek_tail_photo_image = None
+        deepseek_hand_photos.clear()
         c.label_cache.clear()
         volume_cache.clear()
         c.coat_overlay.clear()

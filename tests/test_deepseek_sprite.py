@@ -19,7 +19,8 @@ class DeepSeekSpriteTests(unittest.TestCase):
         self.assertNotIn("c.delete('foreleg_left')", render)
         self.assertNotIn("c.delete('foreleg_right')", render)
         self.assertIn('typing_hand_position(', render)
-        self.assertIn('not active and reach<=.05', render)
+        self.assertIn('image=deepseek_hand_photo(side,tilt)', render)
+        self.assertIn('dx,dy=tx-rest[0],ty-rest[1]', render)
 
     def test_keydown_targets_a_hand_and_schedules_key_contact(self):
         source = (ROOT / 'black_cat.py').read_text()
@@ -40,7 +41,13 @@ class DeepSeekSpriteTests(unittest.TestCase):
         tail = Image.open(ROOT / 'assets' / 'deepseek_shark_tail.png').convert('RGBA')
         self.assertEqual(sprite.size, tail.size)
         self.assertGreater(tail.getchannel('A').getbbox()[2], 0)
-        for image in (sprite, tail):
+        hands = [Image.open(ROOT / 'assets' / f'deepseek_hand_{side}.png').convert('RGBA')
+                 for side in ('left', 'right')]
+        for layer in hands:
+            self.assertEqual(layer.size, sprite.size)
+        self.assertEqual(sprite.size, tail.size)
+        self.assertGreater(tail.getchannel('A').getbbox()[2], 0)
+        for image in (sprite, tail, *hands):
             image = image.resize((250, 270), Image.Resampling.LANCZOS)
             alpha = color_key_safe(image).getchannel('A').histogram()
             self.assertEqual(sum(alpha[1:255]), 0)
@@ -57,13 +64,15 @@ class DeepSeekSpriteTests(unittest.TestCase):
         render = source.split('def render_scene(', 1)[1].split('\ndef tick()', 1)[0]
         self.assertIn('responsive_offset(', render)
         self.assertIn('deepseek_tail_photo(', render)
-        self.assertLess(render.index('deepseek_tail_photo('),
-                        render.index('image=deepseek_photo()'))
+        # The rebuilt tail tip lies on the lap, so it renders above the body.
+        self.assertGreater(render.index('deepseek_tail_photo('),
+                           render.index('image=deepseek_photo()'))
 
     def test_sprite_photo_uses_binary_alpha_processing(self):
         source = (ROOT / 'black_cat.py').read_text()
         self.assertIn('c.photo(deepseek_art, color_key=True)', source)
         self.assertIn('c.photo(rotated_tail, color_key=True)', source)
+        self.assertIn('c.photo(rotated,color_key=True)', source)
 
     def test_renderer_has_face_and_torso_hitboxes_for_the_new_sprite(self):
         source = (ROOT / 'black_cat.py').read_text()
