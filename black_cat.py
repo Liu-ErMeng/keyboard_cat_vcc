@@ -17,6 +17,8 @@ import os
 import subprocess
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageTk, ImageFilter, ImageChops
+from sprite_art import (color_key_safe, responsive_offset,
+                         tail_sway_angle, typing_hand_position)
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--smoke-test', action='store_true')
@@ -71,7 +73,7 @@ class PetCanvas(tk.Canvas):
                 options['font'] = (family, max(1, round(size * self.zoom)), *styles)
         return super()._create(item_type, args, options)
 
-    def photo(self, source, fur_base=None):
+    def photo(self, source, fur_base=None, color_key=False):
         if self.zoom != 1:
             source = source.resize(tuple(max(1, round(n * self.zoom)) for n in source.size),
                                    Image.Resampling.LANCZOS)
@@ -85,6 +87,8 @@ class PetCanvas(tk.Canvas):
             source = fur
         if self.tone is not None:
             source = source.convert('RGBA').point(self.tone * 3 + list(range(256)))
+        if color_key:
+            source = color_key_safe(source)
         return ImageTk.PhotoImage(source)
 
 c = PetCanvas(root, bg='#ff00ff', highlightthickness=0)
@@ -98,23 +102,36 @@ deepseek_asset = Path(__file__).parent/'assets'/'deepseek_shark_girl.png'
 if not deepseek_asset.is_file():
     deepseek_asset = Path(__file__).parent.parent/'assets'/'deepseek_shark_girl.png'
 deepseek_art = Image.open(deepseek_asset).convert('RGBA')
-deepseek_art = deepseek_art.resize((210,317),Image.Resampling.LANCZOS)
+deepseek_art = deepseek_art.resize((250,270),Image.Resampling.LANCZOS)
+deepseek_tail_art = Image.open(deepseek_asset.with_name('deepseek_shark_tail.png')).convert('RGBA')
+deepseek_tail_art = deepseek_tail_art.resize((250,270),Image.Resampling.LANCZOS)
 deepseek_photo_image = None
 deepseek_photo_zoom = None
+deepseek_tail_photo_image = None
+deepseek_tail_photo_key = None
 def deepseek_photo():
     global deepseek_photo_image, deepseek_photo_zoom
     if deepseek_photo_image is None or deepseek_photo_zoom != c.zoom:
-        deepseek_photo_image = c.photo(deepseek_art)
+        deepseek_photo_image = c.photo(deepseek_art, color_key=True)
         deepseek_photo_zoom = c.zoom
     return deepseek_photo_image
+def deepseek_tail_photo(angle):
+    global deepseek_tail_photo_image, deepseek_tail_photo_key
+    angle = round(angle)
+    key = (angle, c.zoom)
+    if deepseek_tail_photo_image is None or deepseek_tail_photo_key != key:
+        rotated_tail = deepseek_tail_art.rotate(
+            angle, Image.Resampling.BICUBIC, center=(195.3,190.4), expand=False)
+        deepseek_tail_photo_image = c.photo(rotated_tail, color_key=True)
+        deepseek_tail_photo_key = key
+    return deepseek_tail_photo_image
 ink, cream, gold = '#191a1d', '#fff5d9', '#edc95b'
 STROKE_TIME = .22
-BEAM_TIME = .30
 CONTACT_TIME = .14
+STROKE_RETURN = .16
 SLEEP_AFTER = 20
 CAT_ORIGIN_X = 42
-paw_rest = {"left":(CAT_ORIGIN_X+325*.34,15+558*.34),"right":(CAT_ORIGIN_X+455*.34,15+558*.34)}
-beams = deque()  # (born, key position) laser-typing shots, oldest first
+paw_rest = {"left":(177,214),"right":(203,216)}
 
 @dataclass
 class PetPose:
@@ -142,6 +159,8 @@ class PetPose:
     stroke_speed: dict = field(default_factory=lambda:dict.fromkeys(paw_rest,0.))
     stroke_key: dict = field(default_factory=lambda:dict.fromkeys(paw_rest))
     stroke_origin: dict = field(default_factory=paw_rest.copy)
+    returning: dict = field(default_factory=lambda:dict.fromkeys(paw_rest,False))
+    release_at: dict = field(default_factory=lambda:dict.fromkeys(paw_rest,0.))
     key_contact: dict = field(default_factory=dict)
     pressed_until: dict = field(default_factory=dict)
     click_started: dict = field(default_factory=dict)
@@ -1054,6 +1073,13 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     whisker='#191919' if .2126*red+.7152*green_channel+.0722*blue_channel>135 else '#eeeee7'
     eye_outline='#171717' if whisker=='#191919' else '#050505'
     stroke=coat_outline(artwork['base']) if artwork else eye_outline
+    deepseek_arms = not artwork
+    arm_fill = '#45486f' if deepseek_arms else flat if artwork else suit_red
+    arm_trim = '#aab6dc' if deepseek_arms else flat if artwork else '#8f2a22'
+    arm_outline = '#303354' if deepseek_arms else stroke
+    paw_fill = '#f2ebdc' if deepseek_arms else toe_fur
+    paw_outline = '#303354' if deepseek_arms else stroke if artwork or whisker=='#191919' else ''
+    paw_tip = '#68749c' if deepseek_arms else flat if artwork else '#e9ebf1'
     turn = yaw/math.radians(3.3)
     root_x,root_y=TAIL[0]
     hip_x,hip_y=ref(root_x,root_y)
@@ -1244,11 +1270,24 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     mouth=face(374,298,16)+face(406,299,16)
     c.create_line(*mouth,fill=whisker,width=1.6,smooth=True,capstyle=tk.ROUND)
     # Replace the geometric hero with a chibi DeepSeek shark-girl illustration.
-    c.create_rectangle(72,-4,326,324,fill='#ff00ff',outline='',tags=('pet_target','deepseek_clear'))
-    play.face_item=c.create_oval(147,55,229,145,fill='#ff00ff',outline='',tags='deepseek_face')
-    play.eyes=(188,100)
-    play.chin=(188,146)
-    c.create_image(94,0,image=deepseek_photo(),anchor='nw',tags=('pet_target','deepseek_art'))
+    cursor_x=(mouse[0]-c.winfo_rootx())/c.zoom
+    cursor_y=(mouse[1]-c.winfo_rooty())/c.zoom
+    activity=0 if pose.paused else max(0,1-(now-pose.last_activity)/.30)
+    sprite_dx,sprite_dy=responsive_offset(cursor_x,cursor_y,activity)
+    c.create_rectangle(72+sprite_dx,-4+sprite_dy,326+sprite_dx,324+sprite_dy,
+                       fill='#ff00ff',outline='',tags=('pet_target','deepseek_clear'))
+    play.face_item=c.create_oval(134+sprite_dx,68+sprite_dy,214+sprite_dx,142+sprite_dy,
+                                 fill='#ff00ff',outline='',tags='deepseek_face')
+    play.torso_item=c.create_oval(140+sprite_dx,137+sprite_dy,221+sprite_dx,216+sprite_dy,
+                                  fill='#ff00ff',outline='',tags='deepseek_torso')
+    play.neck_bottom=216+sprite_dy
+    play.eyes=(174+sprite_dx,102+sprite_dy)
+    play.chin=(174+sprite_dx,139+sprite_dy)
+    tail_angle = tail_sway_angle(now*8,activity)
+    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_tail_photo(tail_angle),anchor='nw',
+                   tags=('pet_target','deepseek_tail'))
+    c.create_image(75+sprite_dx,10+sprite_dy,image=deepseek_photo(),anchor='nw',
+                   tags=('pet_target','deepseek_art'))
     # Pastel keyboard drawn from the supplied reference, kept crisp at pet size.
     for item in c.find_withtag('!keyboard_layer'):
         if c.type(item)!='image' and 'box_back' not in c.gettags(item):
@@ -1256,23 +1295,6 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     if box_visible:
         draw_box(c,True)
     board_layer=draw_keyboard(c, dark, pose, now, pressed)
-    # Laser typing beams: both eyes fire, converging on the pressed key.
-    while beams and (pose.paused or now-beams[0][0]>BEAM_TIME):
-        beams.popleft()
-    for born,target in list(beams):
-        fade=1-(now-born)/BEAM_TIME
-        tx,ty=target
-        w=6.5*fade
-        for src in ((171,96),(207,96)):
-            c.create_oval(src[0]-4*fade,src[1]-3*fade,src[0]+4*fade,src[1]+3*fade,
-                          fill='#dff3ff',outline='')
-            c.create_line(src[0],src[1],tx,ty,fill='#7fc4f2',width=w+2.5,capstyle=tk.ROUND)
-            c.create_line(src[0],src[1],tx,ty,fill='#c8e9ff',width=w+.5,capstyle=tk.ROUND)
-            c.create_line(src[0],src[1],tx,ty,fill='#ffffff',width=max(1,w*.4),capstyle=tk.ROUND)
-        c.create_oval(tx-5*fade,ty-4*fade,tx+5*fade,ty+4*fade,fill='#eaf7ff',outline='')
-        for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
-            c.create_line(tx+dx*6,ty+dy*5,tx+dx*(6+7*fade),ty+dy*(5+6*fade),
-                          fill='#ffffff',width=1.4,capstyle=tk.ROUND)
     # Mouse in the cat's operating direction: palm end near the cat,
     # front buttons farther away, towards the viewer's lower left.
     def mp(x,y,z=0):
@@ -1300,44 +1322,48 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
     for side in ('left','right'):
         reach=pose.mouse_lean
         if side=='left':
-            start=ref(300-36*reach,378-40*reach)
-            rest=ref(325,558)
-            # Rest between the buttons and pivot slightly towards the clicked side.
+            if deepseek_arms:
+                rest=(paw_rest[side][0]+sprite_dx,paw_rest[side][1]+sprite_dy)
+                start=rest
+            else:
+                start=ref(300-36*reach,378-40*reach)
+                rest=ref(325,558)
             palm_y = .40 - (.12 if mouse_down else .35)*pose.typing_balance
             contact=mp(.22*(int(left_down)-int(right_down)),palm_y,2 if mouse_down else 4)
         else:
-            # Let the shoulder follow the turned chest while the paw stays planted.
-            start=ref(482+12*reach-18*torso_lean,378-43*reach)
-            rest=ref(455,558)
+            if deepseek_arms:
+                rest=(paw_rest[side][0]+sprite_dx,paw_rest[side][1]+sprite_dy)
+                start=rest
+            else:
+                start=ref(482+12*reach-18*torso_lean,378-43*reach)
+                rest=ref(455,558)
             edge_x,edge_y=project(190,387)
             contact=(edge_x,edge_y+3)
         active = now < pose.until[side] and not pose.paused
-        shoulder_drop = max(0,pose.body_follow[1])*.29
-        if side=='left':
+        shoulder_drop = 0 if deepseek_arms else max(0,pose.body_follow[1])*.29
+        if side=='left' and not deepseek_arms:
             shoulder_drop += 5*reach
         start=(start[0], start[1]+shoulder_drop)
         kx,ky = pose.targets[side] if active else rest
-        if active:
+        if active and deepseek_arms and pose.returning[side]:
+            ox,oy=pose.stroke_origin[side]
+            apex=((ox+rest[0])/2+(-6 if side=='left' else 6),
+                  (oy+rest[1])/2-10)
+            progress=(now-pose.stroke_start[side])/STROKE_RETURN
+            kx,ky=typing_hand_position((ox,oy),apex,rest,progress)
+        elif active:
             ky+=5.5
             elapsed=max(0,now-pose.stroke_start[side])
             duration=CONTACT_TIME-.085*pose.stroke_speed[side]
-            lift_time=.46*duration
             ox,oy=pose.stroke_origin[side]
-            # Fold the paw towards the chest before extending to the key.
-            apex=(start[0]+(-8 if side=='left' else 8),start[1]+20)
+            apex=(start[0]+(-6 if side=='left' else 6),
+                  start[1]+(-12 if deepseek_arms else 20))
             speed=pose.stroke_speed[side]
             apex=(apex[0]*(1-speed)+(.6*ox+.4*kx)*speed,
                   apex[1]*(1-speed)+(min(oy,ky)-11)*speed)
-            if elapsed < lift_time:
-                ax,ay=ox,oy
-                bx,by=apex
-                phase=elapsed/lift_time
-            else:
-                ax,ay=apex
-                bx,by=kx,ky
-                phase=min(1,(elapsed-lift_time)/(duration-lift_time))
-            blend=phase*phase*(3-2*phase)
-            kx,ky=ax+(bx-ax)*blend,ay+(by-ay)*blend
+            kx,ky=typing_hand_position((ox,oy),apex,(kx,ky),elapsed/max(duration,1e-6))
+        elif deepseek_arms:
+            kx,ky=rest
         elif not leaning and now < pose.until['right' if side=='left' else 'left']+.28 and not pose.paused:
             kx,ky=start[0]+(-8 if side=='left' else 8),start[1]+22
         hand_reach = 0 if active and side=='right' else reach
@@ -1354,13 +1380,15 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         if not active and pose is live:
             tx,ty=oldx+(tx-oldx)*.6,oldy+(ty-oldy)*.6
         pose.paw_positions[side]=(tx,ty)
+        if deepseek_arms and not active and reach<=.05 and not play.kind:
+            continue
         sx,sy=start
         tag='foreleg_'+side
         lift=max(0,min(1,(rest[1]-ty)/max(1,rest[1]-sy-22)))
         extension=max(0,min(1,(ty-rest[1])/24))
         if side=='left':
             extension=max(extension,reach)
-        toe_width=13-(3 if side=='left' else 1)*reach+4*lift+2*extension
+        toe_width=(9.5 if deepseek_arms else 13)-(3 if side=='left' else 1)*reach+4*lift+2*extension
         # A near-semicircular underside, including when the paw is resting.
         toe_height=toe_width*(.92+.06*lift)
         toe_bottom=ty+9
@@ -1368,18 +1396,18 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         vx,vy=tx-sx,ty-sy
         length=max(1,math.hypot(vx,vy))
         nx,ny=vy/length,-vx/length
-        # Hands-on-hips stance: bow the arm out at the elbow; straighten
-        # as the arm reaches for the mouse or a toy.
-        bend=(-58 if side=='left' else 58)*(1-reach)
+        # Bow the arm at the elbow and straighten it as it reaches.
+        bend=(-14 if side=='left' else 14)*(1-reach) if deepseek_arms else (-58 if side=='left' else 58)*(1-reach)
         edges=[[],[]]
-        for t,radius in [(0,18),(.18,17),(.48,14),(.72,12),(.94,11.5),(1,11)]:
+        samples=[(0,7),(.18,7),(.48,6),(.72,5),(.94,4.5),(1,4)] if deepseek_arms else [(0,18),(.18,17),(.48,14),(.72,12),(.94,11.5),(1,11)]
+        for t,radius in samples:
             radius -= (2 if side=='left' else 1)*reach
             bowx=bend*math.sin(math.pi*t)
             for edge,sign in zip(edges,(-1,1)):
                 edge.append((sx+t*vx+bowx+sign*radius*nx,sy+t*vy+sign*radius*ny))
         outline=edges[0]+[(tx,ty+3)]+edges[1][::-1]
         c.create_polygon(*[v for pt in outline for v in pt],smooth=True,
-                         fill=flat if artwork else suit_red,outline='',tags=tag)
+                         fill=arm_fill,outline='',tags=tag)
         if artwork:
             painter.render(side,leg_projection(side,start,(tx,ty),reach),tag)
         for edge in edges:
@@ -1401,9 +1429,9 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                         else:
                             hi=mid
                     edge=[hi]+edge[outside:]
-            if stroke:
+            if arm_outline:
                 c.create_line(*[v for pt in edge for v in pt],smooth=True,
-                              fill=stroke,width=1.3,tags=tag)
+                              fill=arm_outline,width=1.3,tags=tag)
             # A narrow ribbon fades to a point where the foreleg meets the chest.
             widths=(0,.28,.68,.90,.57,.12)
             if len(edge)!=len(widths):
@@ -1415,9 +1443,9 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
                 edge=[(x+(ex-x)*trim,y+(ey-y)*trim) for x,y in edge]
             ribbon=[(x+nx*w,y+ny*w) for (x,y),w in zip(edge,widths)]
             ribbon+=list(reversed([(x-nx*w,y-ny*w) for (x,y),w in zip(edge,widths)]))
-            c.create_polygon(*[v for pt in ribbon for v in pt],smooth=True,fill=flat if artwork else '#8f2a22',tags=tag)
-        draw_paw(c,tx,toe_bottom,toe_width,toe_height,tag,toe_fur,stroke if artwork or whisker=='#191919' else '',
-                 flat if artwork else '#e9ebf1',wide_tip=orange_tabby)
+            c.create_polygon(*[v for pt in ribbon for v in pt],smooth=True,fill=arm_trim,tags=tag)
+        draw_paw(c,tx,toe_bottom,toe_width,toe_height,tag,paw_fill,paw_outline,
+                 paw_tip,wide_tip=orange_tabby)
         if artwork:
             center = 331 if side=='left' else 447
             painter.render(side+'_paw', lambda x,y: (tx+(x-center)*.34*toe_width/13,
@@ -1500,34 +1528,59 @@ def tick():
     if not live.paused:
         for side,code in live.stroke_key.items():
             if code is None:
+                if live.returning[side] and now >= live.until[side]:
+                    live.returning[side]=False
                 continue
             impact=live.key_contact[code]
             if code in pressed:
                 live.last_key_time=now
-            elif code not in pressed:
-                live.until[side]=min(live.until[side],max(now,impact+STROKE_TIME-CONTACT_TIME))
+                live.release_at[side]=0.
+                live.until[side]=max(live.until[side],now+.05)
+            elif not live.returning[side]:
+                if not live.release_at[side]:
+                    live.release_at[side]=max(now,impact+STROKE_TIME-CONTACT_TIME)
+                    live.until[side]=live.release_at[side]+STROKE_RETURN
+                if now >= live.release_at[side]:
+                    live.returning[side]=True
+                    live.stroke_origin[side]=live.paw_positions[side]
+                    live.stroke_start[side]=now
+                    live.targets[side]=paw_rest[side]
+                    live.stroke_key[side]=None
+                    live.release_at[side]=0.
+                    live.until[side]=now+STROKE_RETURN
         if now < live.mouse_work_until and now < live.until['left']:
-            if live.until['left'] >= live.until['right']:
+            if live.until['left'] >= live.until['right'] and live.stroke_key['left'] is not None:
                 live.targets['right']=live.targets['left']
                 live.until['right']=live.until['left']
                 live.stroke_origin['right']=live.paw_positions['right']
                 live.stroke_key['right']=live.stroke_key['left']
                 live.stroke_start['right']=live.stroke_start['left']
                 live.stroke_speed['right']=live.stroke_speed['left']
+                live.returning['right']=live.returning['left']
+                live.release_at['right']=live.release_at['left']
             live.until['left']=0
             live.stroke_key['left']=None
+            live.returning['left']=False
+            live.release_at['left']=0.
         for k in sorted(fresh-{1,2}):
             if show_keys.get() and 96<=k<=105:
                 add_floating_key(k,now)
             if k in key_positions:
                 position = key_positions[k]
+                side='left' if position[0] < 194 else 'right'
+                live.stroke_origin[side]=live.paw_positions[side]
+                live.returning[side]=False
+                live.release_at[side]=0.
+                live.targets[side]=position
+                live.stroke_start[side]=now
+                live.stroke_speed[side]=min(1,math.dist(live.stroke_origin[side],position)/180)
+                duration=CONTACT_TIME-.085*live.stroke_speed[side]
+                live.key_contact[k]=now+duration*.86
+                live.stroke_key[side]=k
+                live.until[side]=now+STROKE_TIME
                 if waking:
                     play.begin('stretch',now,1.45,'right')
                     waking=False
-                # Laser typing: the eyes fire at the key; the paws stay put.
-                beams.append((now,position))
-                if len(beams)>8:
-                    beams.popleft()
                 if show_keys.get():
                     add_floating_key(k,now)
     previous=pressed
@@ -1665,8 +1718,9 @@ def set_brightness(value):
     if percent != colors.brightness_percent:
         colors.brightness_percent = percent
         c.set_brightness(percent)
-        global deepseek_photo_image
+        global deepseek_photo_image, deepseek_tail_photo_image
         deepseek_photo_image = None
+        deepseek_tail_photo_image = None
         c.label_cache.clear()
         volume_cache.clear()
         c.coat_overlay.clear()

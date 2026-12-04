@@ -1,8 +1,8 @@
 # 🐋 DeepSeek 鲨鱼娘 VCC · 键盘伙伴
 
-**你敲一个键，她从双眼发出蓝色激光，汇聚到键帽上。**
+**你敲一个键，她就伸手按下对应键帽。尾巴也会随操作轻摆。**
 
-桌面角色换成了 DeepSeek 鲨鱼娘的 Q 版立绘。她站在键盘后，双手叉腰；按键时，两道蓝光从双眼汇聚到目标键。键盘、鼠标、浮字和窗口设置仍可使用。立绘是静态图片，不会随玩具菜单改变姿势。
+桌面角色换成了跪坐姿的 DeepSeek 鲨鱼娘 Q 版立绘。她会随鼠标轻微移动。按键时，她会伸手按键，尾巴也会轻摆。键盘、鼠标、浮字和窗口设置仍可使用；玩具菜单不会改变立绘姿势。
 
 [🪟 Windows 下载](https://github.com/CaiXinlin0123/keyboard_cat_vcc/releases/latest) · [🍎 macOS 试用版](https://github.com/CaiXinlin0123/keyboard_cat_vcc/releases/tag/v1.0.0-macos-beta.1) · [💌 留言](https://github.com/CaiXinlin0123/keyboard_cat_vcc/issues)
 
@@ -18,7 +18,7 @@
 
 ## 🦈 和鲨鱼娘一起工作
 
-按键时，两道蓝色激光从双眼发出，并汇聚到按下的键帽。右键打开菜单，可以调节大小、透明度和明暗度，也可以固定或移动窗口。
+按键时，她会伸手按下对应键帽。尾巴会在操作时轻摆，闲置后停止。右键打开菜单，可以调节大小、透明度和明暗度，也可以固定或移动窗口。
 
 键盘、鼠标和浮字可以继续自定义。玩具菜单仍在，但静态立绘不会做对应动作。
 
@@ -28,7 +28,7 @@
 
 ## 🧶 想从源码运行？
 
-在 Windows 上安装带 Tkinter 的 Python。请保留 assets 文件夹，再在项目目录运行
+在 Windows 上安装带 Tkinter 的 Python。请保留 assets 文件夹和 sprite_art.py，再在项目目录运行
 
 ```powershell
 python -m pip install Pillow

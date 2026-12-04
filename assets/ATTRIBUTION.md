@@ -1,9 +1,7 @@
 # Image credit
 
-DeepSeek chibi shark-girl artwork by 旺崽牛肉丸van.
+Artwork: DeepSeek shark-girl chibi, Safebooru post 7113227.
+Source: https://safebooru.org/index.php?page=post&s=view&id=7113227
 
-Source: https://www.bilibili.com/opus/1260116621273333762
-Retrieved from Safebooru post 7280527. White background removed for display.
-
-The source page does not state a reuse or redistribution license. Get permission
-from the artist before publishing or distributing this image with the app.
+The artist and reuse license are not verified. Get permission before
+publishing or distributing this image with the app.
