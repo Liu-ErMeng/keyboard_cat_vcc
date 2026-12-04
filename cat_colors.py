@@ -217,7 +217,7 @@ class CatColors:
             parent = self.menus['眼睛'] if part == '瞳孔' else custom
             sub = tk.Menu(parent, tearoff=False, postcommand=lambda p=part: self.fill_menu(p))
             self.menus[part] = sub
-            if part != '瞳孔':
+            if part == '鼠标':
                 custom.add_cascade(label=part, menu=sub)
         for part in PRESETS:
             self.fill_menu(part)
@@ -231,9 +231,9 @@ class CatColors:
         floating.add_command(label='自定义绘制',command=lambda:self.edit_palette('浮字按键提示'))
         if any((open_size, open_transparency, open_brightness)):
             settings = tk.Menu(custom, tearoff=False)
-            custom.add_cascade(label='小猫设置', menu=settings)
-            for label, action in (('小猫大小…', open_size), ('小猫透明度…', open_transparency),
-                                  ('小猫明暗度…', open_brightness)):
+            custom.add_cascade(label='鲨鱼娘设置', menu=settings)
+            for label, action in (('鲨鱼娘大小…', open_size), ('鲨鱼娘透明度…', open_transparency),
+                                  ('鲨鱼娘明暗度…', open_brightness)):
                 if action is not None:
                     settings.add_command(label=label, command=action)
         return floating

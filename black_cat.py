@@ -27,7 +27,7 @@ try:
 except Exception:
     pass
 root = tk.Tk()
-root.title('小奥特曼 · 键盘伙伴')
+root.title('DeepSeek 鲨鱼娘 · 键盘伙伴')
 root.overrideredirect(True)
 root.attributes('-topmost', True)
 root.configure(bg='#ff00ff')
@@ -58,7 +58,8 @@ class PetCanvas(tk.Canvas):
             options['tags'] = self.keyboard_tags
         if self.tone is not None:
             for key in ('fill', 'outline'):
-                if options.get(key):
+                # Keep chroma-key fills exact.
+                if options.get(key) and options[key].lower() != '#ff00ff':
                     options[key] = self.display_color(options[key])
         if self.zoom != 1:
             args = tuple(n * self.zoom for n in tk._flatten(args))
@@ -93,6 +94,19 @@ width, height = round(W*c.zoom), round(H*c.zoom)
 root.geometry('%dx%d+%d+%d' % (width,height,max(0,root.winfo_screenwidth()-width-45),
                                 max(0,root.winfo_screenheight()-height-85)))
 c.pack(fill='both', expand=True)
+deepseek_asset = Path(__file__).parent/'assets'/'deepseek_shark_girl.png'
+if not deepseek_asset.is_file():
+    deepseek_asset = Path(__file__).parent.parent/'assets'/'deepseek_shark_girl.png'
+deepseek_art = Image.open(deepseek_asset).convert('RGBA')
+deepseek_art = deepseek_art.resize((210,317),Image.Resampling.LANCZOS)
+deepseek_photo_image = None
+deepseek_photo_zoom = None
+def deepseek_photo():
+    global deepseek_photo_image, deepseek_photo_zoom
+    if deepseek_photo_image is None or deepseek_photo_zoom != c.zoom:
+        deepseek_photo_image = c.photo(deepseek_art)
+        deepseek_photo_zoom = c.zoom
+    return deepseek_photo_image
 ink, cream, gold = '#191a1d', '#fff5d9', '#edc95b'
 STROKE_TIME = .22
 BEAM_TIME = .30
@@ -1229,6 +1243,12 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         c.create_line(x-5,y+2,x,y-1,x+5,y+1,smooth=True,fill=whisker,width=1.5)
     mouth=face(374,298,16)+face(406,299,16)
     c.create_line(*mouth,fill=whisker,width=1.6,smooth=True,capstyle=tk.ROUND)
+    # Replace the geometric hero with a chibi DeepSeek shark-girl illustration.
+    c.create_rectangle(72,-4,326,324,fill='#ff00ff',outline='',tags=('pet_target','deepseek_clear'))
+    play.face_item=c.create_oval(147,55,229,145,fill='#ff00ff',outline='',tags='deepseek_face')
+    play.eyes=(188,100)
+    play.chin=(188,146)
+    c.create_image(94,0,image=deepseek_photo(),anchor='nw',tags=('pet_target','deepseek_art'))
     # Pastel keyboard drawn from the supplied reference, kept crisp at pet size.
     for item in c.find_withtag('!keyboard_layer'):
         if c.type(item)!='image' and 'box_back' not in c.gettags(item):
@@ -1243,7 +1263,7 @@ def render_scene(c,painter,play,pose,now,mouse,pressed):
         fade=1-(now-born)/BEAM_TIME
         tx,ty=target
         w=6.5*fade
-        for src in (face(337,207,28),face(442,207,28)):
+        for src in ((171,96),(207,96)):
             c.create_oval(src[0]-4*fade,src[1]-3*fade,src[0]+4*fade,src[1]+3*fade,
                           fill='#dff3ff',outline='')
             c.create_line(src[0],src[1],tx,ty,fill='#7fc4f2',width=w+2.5,capstyle=tk.ROUND)
@@ -1612,7 +1632,7 @@ def percent_dialog(dialog, label, low, high, value, default, on_change):
         dialog.lift()
         return dialog
     dialog = tk.Toplevel(root)
-    dialog.title('奥特曼'+label)
+    dialog.title('DeepSeek 鲨鱼娘'+label)
     dialog.attributes('-topmost', True)
     dialog.resizable(False, False)
     slider = tk.Scale(dialog, label=label+'（%）', from_=low, to=high,
@@ -1645,6 +1665,8 @@ def set_brightness(value):
     if percent != colors.brightness_percent:
         colors.brightness_percent = percent
         c.set_brightness(percent)
+        global deepseek_photo_image
+        deepseek_photo_image = None
         c.label_cache.clear()
         volume_cache.clear()
         c.coat_overlay.clear()
@@ -1723,11 +1745,11 @@ colors.add_theme(floating_menu,'浮字按键提示')
 menu.add_command(label='丢个纸团',command=play.toss)
 for label,toy in [('吹个泡泡','bubble'),('晃晃逗猫棒','wand'),('丢个纸箱','box')]:
     menu.add_command(label=label,command=lambda toy=toy:play.start_toy(toy,time.monotonic()))
-menu.add_checkbutton(label='固定/自由奥特曼',variable=colors.position_fixed,command=colors.save)
+menu.add_checkbutton(label='固定/自由鲨鱼娘',variable=colors.position_fixed,command=colors.save)
 menu.add_command(label='暂停 / 继续动作',command=toggle_pause)
 updates = UpdateReminder(root, colors.path.parent)
 menu.add_command(label='检查更新…',command=lambda:updates.check(manual=True))
-menu.add_command(label='退出奥特曼VCC',command=root.destroy)
+menu.add_command(label='退出鲨鱼娘VCC',command=root.destroy)
 c.bind('<ButtonPress-1>',start_drag)
 c.bind('<B1-Motion>',move_drag)
 c.bind('<ButtonRelease-1>',end_drag)
@@ -1748,7 +1770,9 @@ def setup_windows_shortcuts():
 
     stamp = colors.path.parent / 'shortcut-location.txt'
     location = str(target) + '\n' + arguments
-    icon = script.with_name('ultraman-box.ico')
+    icon = script.with_name('deepseek-shark-box.ico')
+    if not icon.is_file():
+        icon = script.parent.parent/'deepseek-shark-box.ico'
     icon_location = str(icon) + ',0' if icon.is_file() else ''
     if icon_location:
         location += '\n' + icon_location
@@ -1762,8 +1786,8 @@ def setup_windows_shortcuts():
         command = r"""
 $ErrorActionPreference = 'Stop'
 $shell = New-Object -ComObject WScript.Shell
-$name = '小猫 VCC.lnk'
-$description = '小猫 VCC · 键盘伙伴'
+$name = 'DeepSeek 鲨鱼娘 VCC.lnk'
+$description = 'DeepSeek 鲨鱼娘 · 键盘伙伴'
 $wasRegistered = [IO.File]::Exists($env:VCC_LINK_STAMP)
 foreach ($folder in 'Programs', 'DesktopDirectory') {
     $dir = [Environment]::GetFolderPath($folder, 'Create')
